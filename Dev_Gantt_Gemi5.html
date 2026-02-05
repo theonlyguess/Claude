@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Estimating Schedule - Development Projects</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 20px 30px;
+            border-bottom: 2px solid #dee2e6;
+            display: flex;
+            justify-content: space-around;
+            align-items: stretch;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .dashboard-card {
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            min-width: 200px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .dashboard-card h3 {
+            color: #667eea;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .dashboard-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #212529;
+            margin-top: auto;
+            padding-top: 10px;
+        }
+
+        .dashboard-card .controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+        }
+
+        .dashboard-card .controls button, .dashboard-card .controls input {
+            font-size: 0.8em; padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px;
+        }
+
+        .dashboard-card .controls button.active { background-color: #667eea; color: white; }
+
+        .dashboard-card.alert h3 { color: #dc3545; }
+        .dashboard-card.info h3 { color: #17a2b8; }
+
+        #busy-periods-list, #low-workload-list {
+            font-size: 0.8em;
+            text-align: left;
+            max-height: 80px;
+            overflow-y: auto;
+            padding-right: 10px;
+            margin-top: 10px;
+        }
+
+        .planning-mode-container {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            align-self: center;
+        }
+
+        .planning-mode-container label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 60px;
+            height: 30px;
+        }
+
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+        .toggle-slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc; transition: .4s; border-radius: 30px;
+        }
+
+        .toggle-slider:before {
+            position: absolute; content: ""; height: 22px; width: 22px; left: 4px; bottom: 4px;
+            background-color: white; transition: .4s; border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider { background-color: #667eea; }
+        input:checked + .toggle-slider:before { transform: translateX(30px); }
+
+        .planning-actions { display: none; gap: 10px; }
+        .planning-actions.active { display: flex; }
+
+        .planning-btn {
+            padding: 8px 16px; border: none; border-radius: 8px; font-weight: 600;
+            cursor: pointer; transition: all 0.3s ease;
+        }
+        .commit-btn { background: #28a745; color: white; }
+        .discard-btn { background: #dc3545; color: white; }
+        .planning-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); }
+
+        .controls {
+            padding: 20px 30px; background: #f8f9fa; border-bottom: 1px solid #dee2e6;
+            display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        }
+
+        .control-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .control-label { font-size: 0.9em; font-weight: 600; color: #495057; }
+
+        .filter-btn, .sort-btn, .action-btn, .timescale-btn {
+            padding: 8px 16px; border: 1px solid #dee2e6; border-radius: 8px; background: white;
+            color: #495057; cursor: pointer; font-size: 0.9em; transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); display: flex; align-items: center; gap: 8px;
+        }
+
+        #timeline-start-date-picker {
+            padding: 7px 10px; border: 1px solid #dee2e6; border-radius: 8px; background: white;
+            color: #495057; font-size: 0.9em; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .filter-btn:hover, .sort-btn:hover, .action-btn:hover:not(:disabled), .timescale-btn:hover {
+            transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); border-color: #667eea;
+        }
+
+        .filter-btn.active, .sort-btn.active, .timescale-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-color: transparent;
+        }
+
+        .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .action-btn.add-btn { background: #28a745; color: white; border-color: #28a745; }
+        .action-btn.add-btn:hover { background: #218838; }
+        .action-btn.reset-btn { background: #ffc107; color: #212529; border-color: #ffc107; }
+        .action-btn.reset-btn:hover { background: #e0a800; }
+        .action-btn.save-btn { background: #17a2b8; color: white; border-color: #17a2b8; }
+        .action-btn.save-btn:hover { background: #138496; }
+
+        .legend-color {
+            width: 16px; height: 16px; border-radius: 4px; border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .filter-btn.active .legend-color { border-color: rgba(255, 255, 255, 0.75); }
+
+        .gantt-container { padding: 30px; overflow-x: auto; }
+
+        /* --- MAJOR CSS RESTRUCTURE FOR ALIGNMENT --- */
+        .gantt-chart {
+            display: grid;
+            grid-template-columns: 350px 1fr; /* Fixed label column, flexible timeline column */
+            position: relative;
+        }
+
+        .gantt-labels-container {
+            grid-column: 1;
+            padding-right: 20px;
+        }
+
+        .gantt-timeline-container {
+            grid-column: 2;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .timeline-header {
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 10;
+        }
+
+        .timeline-super-header, .timeline-grid-header {
+            display: flex;
+        }
+
+        .timeline-super-header {
+             border-bottom: 1px solid #dee2e6;
+        }
+
+        .timeline-super-month {
+            text-align: center;
+            font-weight: 600;
+            font-size: 0.9em;
+            padding: 8px 4px;
+            border-right: 1px solid #dee2e6;
+            background: #f8f9fa;
+            color: #495057;
+            flex-shrink: 0;
+        }
+
+        .heatmap-bar {
+            width: 100%; height: 20px;
+            border-top: 1px solid #e9ecef;
+            position: relative;
+        }
+
+        .heatmap-content {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+        }
+
+        .highlight-segment { height: 100%; position: absolute; }
+
+        .project-labels-header {
+             padding-bottom: 10px;
+             margin-bottom: 20px;
+             border-bottom: 2px solid #dee2e6;
+             display: flex;
+             align-items: flex-end;
+             min-height: 80px;
+        }
+
+        .month-group, .quarter-group, .day-group, .week-group {
+            display: flex; flex-direction: column;
+            border-right: 1px solid #dee2e6;
+            flex-shrink: 0;
+        }
+
+        .day-group.weekend { background-color: #f8f9fa; }
+
+        .month-header, .quarter-header, .day-header, .week-header {
+            padding: 8px 4px; text-align: center; font-weight: 600;
+            color: #495057; background-color: #f8f9fa;
+        }
+
+        .day-header {
+            padding: 4px 2px; font-size: 0.8em; white-space: nowrap; overflow: hidden;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .day-label { font-size: 0.7em; color: #6c757d; }
+        .day-date { font-weight: bold; }
+
+        .week-header {
+            font-size: 0.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        .quarter-header { background-color: #e9ecef; font-size: 1.1em; }
+
+        .gantt-row {
+            height: 55px;
+            display: flex;
+            align-items: center;
+            opacity: 1; transition: opacity 0.3s ease;
+        }
+
+        .gantt-row.filtered-out { opacity: 0.2; pointer-events: none; }
+
+        .project-label {
+            font-size: 0.9em;
+            display: flex; flex-direction: column; gap: 4px;
+        }
+        .project-name {
+            font-weight: 600; color: #212529; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .project-meta { font-size: 0.85em; color: #6c757d; }
+
+        .timeline-track {
+            position: relative;
+            height: 40px;
+            width: 100%;
+            background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(var(--grid-width) - 1px), #f0f0f0 calc(var(--grid-width) - 1px), #f0f0f0 var(--grid-width));
+        }
+
+        .gantt-bar {
+            position: absolute; height: 35px; border-radius: 8px; display: flex;
+            align-items: center; justify-content: center; padding: 0 10px; color: white;
+            font-size: 0.85em; font-weight: 500; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+            cursor: pointer; overflow: hidden; white-space: nowrap; user-select: none;
+        }
+        .gantt-bar.draggable { cursor: move; }
+        .gantt-bar:hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(0, 0, 0, 0.3); z-index: 5; }
+        .gantt-bar.dragging { opacity: 0.7; z-index: 100; }
+        .resize-handle {
+            position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize;
+        }
+        .resize-handle.left { left: 0; }
+        .resize-handle.right { right: 0; }
+        .gantt-bar .stage-indicator {
+            background: rgba(0, 0, 0, 0.15); padding: 2px 8px; border-radius: 12px;
+            font-size: 0.8em; font-weight: 600;
+        }
+
+        .modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background-color:rgba(0,0,0,.5);animation:fadeIn .3s ease}.modal.show{display:flex;justify-content:center;align-items:center}.modal-content{background:#fff;border-radius:15px;width:90%;max-width:700px;max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);animation:slideIn .3s ease;display:flex;flex-direction:column}.modal-header{color:#fff;padding:20px 25px;border-radius:15px 15px 0 0;position:sticky;top:0;z-index:10;transition:background .3s ease}.modal-header h2{margin:0;font-size:1.5em}.modal-close{position:absolute;right:20px;top:20px;font-size:28px;color:#fff;cursor:pointer;background:0 0;border:none;opacity:.8;transition:opacity .3s ease}.modal-close:hover{opacity:1}.modal-body{padding:25px;flex:1;overflow-y:auto}.detail-section{margin-bottom:20px}.detail-section h3{color:#667eea;margin-bottom:10px;font-size:1.1em;border-bottom:2px solid #e9ecef;padding-bottom:5px}.detail-row{display:flex;margin-bottom:8px;line-height:1.5;align-items:center}.detail-label{font-weight:600;min-width:140px;color:#495057}.detail-value-input,.detail-value-textarea{flex:1;border:1px solid #ced4da;border-radius:6px;padding:6px 10px;font-size:.95em;color:#212529;transition:border-color .2s ease,box-shadow .2s ease}.detail-value-input:focus,.detail-value-textarea:focus{border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.2);outline:0}.modal-footer{padding:15px 25px;background:#f8f9fa;border-top:1px solid #dee2e6;border-radius:0 0 15px 15px;display:flex;justify-content:space-between;gap:10px}.modal-btn{border:none;padding:10px 20px;border-radius:8px;font-size:1em;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}.modal-btn:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.2)}.save-btn{background:linear-gradient(135deg,#667eea 0,#764ba2 100%);color:#fff}.tbd-btn{background:#6c757d;color:#fff}.delete-btn-modal{background:#dc3545;color:#fff}.footer-right-actions{display:flex;gap:10px}.notes-section{background:#f8f9fa;padding:15px;border-radius:8px;margin-top:10px}.notes-section h4{font-size:.9em;color:#495057;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}.notes-section ul{list-style-position:inside;color:#6c757d;font-size:.9em;line-height:1.6;padding-left:5px}.notes-section li{margin-bottom:8px}@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideIn{from{transform:translateY(-50px);opacity:0}to{transform:translateY(0);opacity:1}}.lead-steven{background:linear-gradient(135deg,#667eea 0,#764ba2 100%)}.lead-jacob{background:linear-gradient(135deg,#f093fb 0,#f5576c 100%)}.lead-chris{background:linear-gradient(135deg,#4facfe 0,#00f2fe 100%)}.lead-lauren{background:linear-gradient(135deg,#43e97b 0,#38f9d7 100%)}.lead-james{background:linear-gradient(135deg,#fa709a 0,#fee140 100%)}.gantt-bar.tbd{background:rgba(128,128,128,.3);border:2px dashed #888;color:#666;font-weight:700;justify-content:center}
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Project Estimating Schedule</h1>
+            <p>Commerce City Refinery - Development Projects Timeline</p>
+        </div>
+
+        <div class="dashboard">
+            <div class="dashboard-card">
+                <h3>Current Workload</h3>
+                <div class="controls">
+                    <input type="date" id="today-date-picker">
+                </div>
+                <div class="value" id="workload-count">0</div>
+            </div>
+            <div class="dashboard-card">
+                <h3>Upcoming Estimates</h3>
+                <div class="controls" id="upcoming-days-selector">
+                    <button class="active" data-days="30">30d</button>
+                    <button data-days="60">60d</button>
+                    <button data-days="90">90d</button>
+                </div>
+                <div class="value" id="upcoming-count">0</div>
+            </div>
+             <div class="dashboard-card info" id="low-workload-card">
+                <h3>Low Workload Periods</h3>
+                <div id="low-workload-list">No low workload periods.</div>
+            </div>
+            <div class="dashboard-card alert" id="busy-periods-card">
+                <h3>Busy Periods</h3>
+                <div id="busy-periods-list">No overlaps detected.</div>
+            </div>
+            <div class="planning-mode-container">
+                <label for="planning-toggle">Planning Mode</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="planning-toggle" onchange="togglePlanningMode()">
+                    <span class="toggle-slider"></span>
+                </label>
+                <div class="planning-actions" id="planning-actions">
+                    <button class="planning-btn commit-btn" onclick="commitPlanningChanges()">Commit</button>
+                    <button class="planning-btn discard-btn" onclick="discardPlanningChanges()">Discard</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <button id="undo-btn" class="action-btn" onclick="undo()" disabled>↶ Undo</button>
+                <button id="redo-btn" class="action-btn" onclick="redo()" disabled>↷ Redo</button>
+                <button class="action-btn add-btn" onclick="addNewProject()">+ Add Estimate</button>
+                <button class="action-btn reset-btn" onclick="resetData()">⟲ Reset Data</button>
+                <button class="action-btn save-btn" onclick="saveToFile()">📥 Save to File</button>
+            </div>
+            <div class="control-group">
+                 <span class="control-label">Timeline Start:</span>
+                 <input type="date" id="timeline-start-date-picker">
+            </div>
+            <div class="control-group">
+                <span class="control-label">Timescale:</span>
+                <button class="timescale-btn" onclick="changeTimescale(event, 'daily')">Daily</button>
+                <button class="timescale-btn active" onclick="changeTimescale(event, 'weekly')">Weekly</button>
+                <button class="timescale-btn" onclick="changeTimescale(event, 'monthly')">Monthly</button>
+                <button class="timescale-btn" onclick="changeTimescale(event, 'quarterly')">Quarterly</button>
+            </div>
+            <div class="control-group">
+                <span class="control-label">Filter by Lead:</span>
+                <button class="filter-btn active" onclick="filterProjects(event, 'all')">All</button>
+                <button class="filter-btn" onclick="filterProjects(event, 'steven')"><div class="legend-color lead-steven"></div>Steven McGuinn</button>
+                <button class="filter-btn" onclick="filterProjects(event, 'jacob')"><div class="legend-color lead-jacob"></div>Jacob Gruber</button>
+                <button class="filter-btn" onclick="filterProjects(event, 'chris')"><div class="legend-color lead-chris"></div>Chris Ewasko</button>
+                <button class="filter-btn" onclick="filterProjects(event, 'james')"><div class="legend-color lead-james"></div>James Holub</button>
+                <button class="filter-btn" onclick="filterProjects(event, 'lauren')"><div class="legend-color lead-lauren"></div>Lauren Cain</button>
+            </div>
+            <div class="control-group">
+                <span class="control-label">Sort By:</span>
+                <button class="sort-btn active" onclick="sortProjectsUI(event, 'lead')">Lead</button>
+                <button class="sort-btn" onclick="sortProjectsUI(event, 'startdate')">Start Date</button>
+                <button class="sort-btn" onclick="sortProjectsUI(event, 'projectid')">Project ID</button>
+            </div>
+        </div>
+
+        <div class="gantt-container">
+            <div class="gantt-chart" id="gantt-chart">
+                <div class="gantt-labels-container" id="gantt-labels-container">
+                </div>
+                <div class="gantt-timeline-container" id="gantt-timeline-container">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="projectModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header" id="modalHeader">
+                <h2 id="modalProjectName">Project Details</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn delete-btn-modal" id="delete-btn-modal">Delete Project</button>
+                <div class="footer-right-actions">
+                    <button class="modal-btn tbd-btn" onclick="markAsTBD()">Mark as TBD</button>
+                    <button class="modal-btn save-btn" id="save-btn" onclick="saveProjectDetails()">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const meetingData={steven:{blenderAnalyzer:{notes:["This is the most urgent project; estimate needed within a few weeks.","Scope is small and the preferred solution is already known. A vendor proposal from Xenon will cover ~70% of the scope.","Need to watch for scope creep from operators who want the building's HVAC system fixed as part of this project."]},tank39:{notes:["Project kickoff is planned for the beginning of September.","The key issue is a 20-year-old tank that hasn't been inspected and is a single point of failure. A solution for storing its contents during maintenance is required.","There is a significant schedule risk due to potential union negotiations. A strike in Jan 2026 could require development staff to shift to operator training in Q4 2025, delaying project timelines."]},hvacProjects:{notes:["Estimates will be handled by Tollin Mechanical, limiting my involvement to an assurance review.","Four of the five HVAC units were purchased in 2015 and have been in warehouse storage since.","The Safety Shower project is a separate, ongoing program with a defined budget for next year."]}},jacob:{seleniumCyanide:{notes:["The Selenium and Cyanide projects are being combined into a single effort.","There is a firm compliance date of May 2027.","The project's complexity and timeline are critically dependent on a potential deal with Metro Wastewater. If the deal is successful, it's a simple piping project; if not, it will require a much larger on-site treatment solution."]},wastewaterSourceControl:{notes:["This is a component of the broader water treatment strategy, not a standalone project.","The scope involves segregating contaminated streams to support other projects like the Selenium/Cyanide compliance effort."]},redundantDGF:{notes:["This project is a study to validate the need for a $20M redundant system.","There is skepticism about the project's value; an alternative of renting temporary equipment during maintenance is being evaluated.","The study may result in a recommendation to reject the project."]}},lauren:{clausProcess:{notes:["Worley is managing the Design Basis Memorandum (DBM) and will provide the initial estimate.","My role will be to perform an assurance review of Worley's deliverables.","The original schedule has slipped; the target for completing the development phase is now the end of 2025."]},fuelGas:{notes:["The project is advancing to Stage 2B following a successful concept select meeting.","A Gate 2 level estimate will be required in the near future."]}}};
+        const originalProjects=[{id:"DS-03344",name:"OMD1 U8 Blender Analyzer System",lead:"Steven McGuinn",leadKey:"steven",stage:"Stage 1",estimateStart:"2025-08-25",estimateEnd:"2025-09-15",executionLead:"Tyler Haggins",projectEngineer:"Kristin Steadings",notes:"Capital Spend Start: 2026. Execution to begin Jan 2026.",meetingNotes:meetingData.steven.blenderAnalyzer.notes},{id:"DS-03102A",name:"OMD2 U210 TK-39 Equipment Strategy",lead:"Steven McGuinn",leadKey:"steven",stage:"Stage 1/2",estimateStart:"2025-09-01",estimateEnd:"2026-02-28",executionLead:"TBD",projectEngineer:"TBD",notes:"Capital Spend Start: 2026. Gate 1 by end of Oct, Gate 2 by Feb 2026.",meetingNotes:meetingData.steven.tank39.notes},{id:"DS-00729A",name:"P2 U36 Sub 33 (System 16) HVAC Upgrade",lead:"Steven McGuinn",leadKey:"steven",stage:"Stage 2",estimateStatus:"Active",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Estimate from Tollin Mechanical.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"09-00984A",name:"P2 U36 Sub 17 HVAC",lead:"Steven McGuinn",leadKey:"steven",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Estimate from Tollin Mechanical.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"DS-00914A",name:"P1 U36 Sub 3 HVAC",lead:"Steven McGuinn",leadKey:"steven",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Estimate from Tollin Mechanical.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"DS-00916A",name:"P1 U36 Sub 8 HVAC",lead:"Steven McGuinn",leadKey:"steven",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Estimate from Tollin Mechanical.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"DS-00918A",name:"P1 U36 Sub 14 HVAC",lead:"Steven McGuinn",leadKey:"steven",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Estimate from Tollin Mechanical.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"DS-03106A",name:"Safety Shower Program",lead:"Steven McGuinn",leadKey:"steven",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:meetingData.steven.hvacProjects.notes},{id:"DS-02760A/03108A",name:"P1 U45 Selenium & Cyanide Compliance",lead:"Jacob Gruber",leadKey:"jacob",stage:"Stage 1",estimateStart:"2025-09-18",estimateEnd:"2026-03-01",executionLead:"TBD",projectEngineer:"TBD",notes:"Capital Spend Start: 2026. Projects are combined.",meetingNotes:meetingData.jacob.seleniumCyanide.notes},{id:"DS-03346",name:"ENV U45 Redundant DGF System (Study)",lead:"Jacob Gruber",leadKey:"jacob",stage:"Stage 1",estimateStart:"2025-12-25",estimateEnd:"2026-06-15",executionLead:"TBD",projectEngineer:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:meetingData.jacob.redundantDGF.notes},{id:"DS-03109A",name:"P1 U45 Wastewater Source Control",lead:"Jacob Gruber",leadKey:"jacob",stage:"Component",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Component of larger water projects.",meetingNotes:meetingData.jacob.wastewaterSourceControl.notes},{id:"DS-03110A",name:"P2 U45 Wastewater Source Control",lead:"Jacob Gruber",leadKey:"jacob",stage:"Component",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Component of larger water projects.",meetingNotes:meetingData.jacob.wastewaterSourceControl.notes},{id:"DS-00719A",name:"P1 U55 WWTS Nutrient (WWTS Ph 2)",lead:"Jacob Gruber",leadKey:"jacob",stage:"Stage 2A",estimateStatus:"Active",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026. Previously Alex Nelson.",meetingNotes:[]},{id:"DS-01798A",name:"Training Simulator for Operators",lead:"Chris Ewasko",leadKey:"chris",stage:"Stage 3/4",estimateStart:"TBD",estimateEnd:"2026-07-01",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-00996A",name:"P2 U2 H-201 Replace Convection Section",lead:"Chris Ewasko",leadKey:"chris",stage:"Stage 1",estimateStatus:"Active",estimateStart:"2024-03-01",estimateEnd:"2025-12-01",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-10717A",name:"VTB to FCC",lead:"Chris Ewasko",leadKey:"chris",stage:"Stage 2A",estimateStatus:"Active",estimateStart:"2024-10-01",estimateEnd:"2025-12-01",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-02970A",name:"P1 P2 P3 Heater Analyzers - GHG",lead:"James Holub",leadKey:"james",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-03097A",name:"P2 U57 Nat Gas to Flare - GHG",lead:"James Holub",leadKey:"james",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-03099A",name:"P2 U2 FCC Flue Gas WHB - GHG",lead:"James Holub",leadKey:"james",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-03343",name:"P2 U1 Crude Desalter",lead:"James Holub",leadKey:"james",stage:"TBD",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"Pipelines Project",name:"West Rack Flare Subpart R",lead:"James Holub",leadKey:"james",stage:"Stage 2",estimateStatus:"Active",estimateStart:"TBD",estimateEnd:"TBD",notes:"Capital Spend Start: 2026.",meetingNotes:[]},{id:"DS-15105A",name:"P2 U7 Claus Process Enhancements",lead:"Lauren Cain",leadKey:"lauren",stage:"Stage 2B (DBM)",estimateStart:"2025-12-01",estimateEnd:"2026-01-15",executionLead:"Chris Moyer",projectEngineer:"Kristin Steadings",notes:"Capital Spend Start: 2026. Assurance review of Worley DBM estimate.",meetingNotes:meetingData.lauren.clausProcess.notes},{id:"DS-01003",name:"P2 U54 Fuel Gas Improvements",lead:"Lauren Cain",leadKey:"lauren",stage:"Stage 2A",estimateStatus:"Active",estimateStart:"2025-10-01",estimateEnd:"2025-11-30",executionLead:"Chris Moyer",projectEngineer:"Jonathan Whitwell",notes:"Capital Spend Start: 2026.",meetingNotes:meetingData.lauren.fuelGas.notes}];
+        let projects=[];let uiState={sort:"lead",timescale:"weekly",workloadDate:(new Date).toISOString().split("T")[0],timelineStartDate:"2025-08-01",upcomingDays:30};let history=[];let redoStack=[];let timelineStart,timelineEnd;let planningMode=!1;let planningSnapshot=null;let isResizing=!1;let gridColumnCount=0;
+
+        const M_DAY=864e5;function parseDate(e){if(!e||"TBD"===e)return null;const t=e.split("-").map(e=>parseInt(e,10));return new Date(Date.UTC(t[0],t[1]-1,t[2]))}function formatDate(e){return e?e.toISOString().slice(0,10):"TBD"}function isWeekday(e){if(!e)return!1;const t=e.getUTCDay();return 0!==t&&6!==t}function deepClone(e){return JSON.parse(JSON.stringify(e))}function loadData(){const e=localStorage.getItem("ganttProjects");projects=e?JSON.parse(e):deepClone(originalProjects),updateDynamicTimeline()}function saveToLocalStorage(){planningMode||localStorage.setItem("ganttProjects",JSON.stringify(projects))}function saveToFile(){const e=document.documentElement.outerHTML,t=new Blob([e],{type:"text/html"}),a=document.createElement("a");a.href=URL.createObjectURL(t),a.download=`gantt-schedule-${(new Date).toISOString().split("T")[0]}.html`,a.click(),URL.revokeObjectURL(a.href)}function resetData(){confirm("Are you sure you want to reset all data? This cannot be undone.")&&(localStorage.removeItem("ganttProjects"),projects=deepClone(originalProjects),history=[],redoStack=[],updateDynamicTimeline(),saveState(),renderGanttChart())}function saveState(){history.push({projects:deepClone(projects),ui:deepClone(uiState)}),redoStack=[],updateUndoRedoButtons(),saveToLocalStorage()}function restoreState(e){projects=deepClone(e.projects),uiState=deepClone(e.ui),document.querySelectorAll(".timescale-btn").forEach(t=>t.classList.toggle("active",t.textContent.toLowerCase()===uiState.timescale)),document.querySelectorAll(".sort-btn").forEach(e=>{const t=e.textContent.toLowerCase().replace(/ /g,"");e.classList.toggle("active",t===uiState.sort)}),document.getElementById("today-date-picker").value=uiState.workloadDate,document.getElementById("timeline-start-date-picker").value=uiState.timelineStartDate,document.querySelectorAll("#upcoming-days-selector button").forEach(e=>e.classList.toggle("active",parseInt(e.dataset.days)===uiState.upcomingDays)),updateDynamicTimeline(),renderGanttChart()}function undo(){history.length>1&&(redoStack.push(history.pop()),restoreState(history[history.length-1]),updateUndoRedoButtons())}function redo(){if(redoStack.length>0){const state=redoStack.pop();history.push(state);restoreState(state);updateUndoRedoButtons()}}function updateUndoRedoButtons(){document.getElementById("undo-btn").disabled=history.length<=1,document.getElementById("redo-btn").disabled=0===redoStack.length}function togglePlanningMode(){planningMode=document.getElementById("planning-toggle").checked;const e=document.getElementById("planning-actions");planningMode?(planningSnapshot=deepClone(projects),e.classList.add("active"),document.body.style.backgroundColor="#fff3cd"):(e.classList.remove("active"),document.body.style.backgroundColor="")}function commitPlanningChanges(){planningSnapshot&&(saveToLocalStorage(),planningSnapshot=null,document.getElementById("planning-toggle").checked=!1,togglePlanningMode(),saveState(),alert("Changes committed successfully!"))}function discardPlanningChanges(){planningSnapshot&&(projects=planningSnapshot,planningSnapshot=null,document.getElementById("planning-toggle").checked=!1,togglePlanningMode(),renderGanttChart(),alert("Changes discarded."))}function addNewProject(){saveState(),projects.push({id:"NEW-"+Date.now(),name:"New Project",lead:"TBD",leadKey:"tbd",stage:"Stage 1",estimateStatus:"Active",estimateStart:"TBD",estimateEnd:"TBD",executionLead:"TBD",projectEngineer:"TBD",notes:"",meetingNotes:[]}),renderGanttChart(),showProjectDetails(projects[projects.length-1].id)}function deleteProjectInModal(e){closeModal(),confirm("Are you sure you want to permanently delete this project?")&&(saveState(),projects=projects.filter(t=>t.id!==e),renderGanttChart())}
+
+        function updateDynamicTimeline(){let e=null;projects.forEach(t=>{const a=parseDate(t.estimateEnd);a&&(!e||a>e)&&(e=a)}),timelineStart=parseDate(uiState.timelineStartDate);const t=new Date(Date.UTC(timelineStart.getUTCFullYear()+2,timelineStart.getUTCMonth(),timelineStart.getUTCDate()));if(e){const a=new Date(e.getTime());a.setUTCMonth(a.getUTCMonth()+1),timelineEnd=new Date(Math.max(t,a))}else timelineEnd=t}
+        function renderGanttChart(){const e=sortProjects();generateGanttStructure(e),updateDashboard()}
+        function getPositionAndWidth(e,t){const a=timelineEnd.getTime()-timelineStart.getTime();if(a<=0||!e||!t)return{left:0,width:0};const n=Math.max(0,e.getTime()-timelineStart.getTime()),o=Math.min(a,t.getTime()-timelineStart.getTime());return{left:n/a*100,width:Math.max(0,(o-n)/a)*100}}
+        function generateGanttStructure(e){const t=document.getElementById("gantt-labels-container"),a=document.getElementById("gantt-timeline-container");t.innerHTML="",a.innerHTML="";const n=generateTimelineHeader();a.appendChild(n);const o=document.createElement("div");o.className="project-labels-header",o.innerHTML="<strong>Project / Development Lead</strong>",t.appendChild(o),e.forEach(e=>{const a=document.createElement("div");a.className="gantt-row",a.dataset.lead=e.leadKey,a.innerHTML=`<div class="project-label">
+                                          <div class="project-name" title="${e.name}">${e.name}</div>
+                                          <div class="project-meta">${e.id} • ${e.lead}</div>
+                                      </div>`,t.appendChild(a);const n=document.createElement("div");n.className="gantt-row",n.dataset.lead=e.leadKey;const o=document.createElement("div");o.className="timeline-track",n.appendChild(o);const d=parseDate(e.estimateStart),l=parseDate(e.estimateEnd),i=document.createElement("div");if(d&&l){const t=getPositionAndWidth(d,new Date(l.getTime()+M_DAY));i.className=`gantt-bar draggable lead-${e.leadKey}`,i.style.left=`${t.left}%`,i.style.width=`${t.width}%`,i.innerHTML=`<div class="resize-handle left"></div><span class="stage-indicator">${e.stage||""}</span><div class="resize-handle right"></div>`,setupDragAndDrop(i,e)}else i.className="gantt-bar tbd",i.innerHTML="TBD";o.appendChild(i),document.getElementById("gantt-timeline-container").appendChild(n);let s=0;i.addEventListener("mousedown",()=>s=Date.now()),i.addEventListener("mouseup",t=>{Date.now()-s<200&&!isResizing&&!t.target.classList.contains("resize-handle")&&showProjectDetails(e.id)})})}
+        function generateTimelineHeader(){const e=document.createElement("div");e.className="timeline-header";const t=document.createElement("div"),a={daily:()=>{const a=document.createElement("div");a.className="timeline-super-header";let n=new Date(Date.UTC(timelineStart.getUTCFullYear(),timelineStart.getUTCMonth(),1));for(;n<=timelineEnd;){const e=new Date(Math.max(n,timelineStart)),o=new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth()+1,0,23,59,59)),d=new Date(Math.min(o,timelineEnd)),l=getPositionAndWidth(e,new Date(d.getTime()+M_DAY));if(l.width>.01){const e=document.createElement("div");e.className="timeline-super-month",e.style.width=`${l.width}%`,e.textContent=n.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}),a.appendChild(e)}n.setUTCMonth(n.getUTCMonth()+1)}t.appendChild(a);const o=document.createElement("div");o.className="timeline-grid-header";let d=new Date(timelineStart.getTime()),l=0;for(;d<=timelineEnd;){const e=getPositionAndWidth(d,new Date(d.getTime()+M_DAY));if(e.width>0){const t=document.createElement("div");t.className=`day-group ${isWeekday(d)?"":"weekend"}`,t.style.width=`${e.width}%`,t.innerHTML=`<div class="day-header"><div class="day-date">${d.getUTCDate()}</div><div class="day-label">${d.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"}).substring(0,1)}</div></div>`,o.appendChild(t),l++}d.setUTCDate(d.getUTCDate()+1)}t.appendChild(o),gridColumnCount=l},weekly:()=>{const e=document.createElement("div");e.className="timeline-grid-header";let a=new Date(timelineStart.getTime());for(;1!==a.getUTCDay();)a.setUTCDate(a.getUTCDate()-1);let n=0;for(;a<=timelineEnd;){const t=new Date(a.getTime()+5184e5),o=getPositionAndWidth(a,new Date(t.getTime()+M_DAY));if(o.width>.01){const group=document.createElement("div");group.className="week-group",group.style.width=`${o.width}%`,group.innerHTML=`<div class="week-header">${a.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})}</div>`,e.appendChild(group),n++}a.setUTCDate(a.getUTCDate()+7)}gridColumnCount=n,t.appendChild(e)},monthly:()=>{const e=document.createElement("div");e.className="timeline-grid-header";let a=new Date(Date.UTC(timelineStart.getUTCFullYear(),timelineStart.getUTCMonth(),1));let n=0;for(;a<=timelineEnd;){const o=new Date(Date.UTC(a.getUTCFullYear(),a.getUTCMonth()+1,0)),d=getPositionAndWidth(a,new Date(o.getTime()+M_DAY));if(d.width>.01){const group=document.createElement("div");group.className="month-group",group.style.width=`${d.width}%`,group.innerHTML=`<div class="month-header">${a.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})}</div>`,e.appendChild(group),n++}a.setUTCMonth(a.getUTCMonth()+1)}gridColumnCount=n,t.appendChild(e)},quarterly:()=>{const e=document.createElement("div");e.className="timeline-grid-header";let a=new Date(Date.UTC(timelineStart.getUTCFullYear(),3*Math.floor(timelineStart.getUTCMonth()/3),1));let n=0;for(;a<=timelineEnd;){const o=new Date(Date.UTC(a.getUTCFullYear(),a.getUTCMonth()+3,0)),d=getPositionAndWidth(a,new Date(o.getTime()+M_DAY));if(d.width>.01){const group=document.createElement("div");group.className="quarter-group",group.style.width=`${d.width}%`,group.innerHTML=`<div class="quarter-header">Q${Math.floor(a.getUTCMonth()/3)+1} ${a.getUTCFullYear()}</div>`,e.appendChild(group),n++}a.setUTCMonth(a.getUTCMonth()+3)}gridColumnCount=n,t.appendChild(e)}};a[uiState.timescale]();const n=document.createElement("div");n.className="heatmap-bar";const o=document.createElement("div");return o.id="heatmap-content",o.className="heatmap-content",n.appendChild(o),e.appendChild(t),e.appendChild(n),document.documentElement.style.setProperty("--grid-width",gridColumnCount>0?100/gridColumnCount+"%":"2.0833%"),e}
+        function updateDashboard(){const e=parseDate(uiState.workloadDate);let t=0;isWeekday(e)&&projects.forEach(a=>{const n=parseDate(a.estimateStart),o=parseDate(a.estimateEnd);n&&o&&n<=e&&o>=e&&t++}),document.getElementById("workload-count").textContent=t;let a=0;const n=new Date,o=new Date;o.setDate(n.getDate()+uiState.upcomingDays),projects.forEach(e=>{const t=parseDate(e.estimateStart);t&&t>n&&t<=o&&a++}),document.getElementById("upcoming-count").textContent=a,calculateAndApplyTimelineHighlights()}function getHeatmapColor(e){return 1===e?"rgba(0, 100, 0, 0.5)":2===e?"rgba(144, 238, 144, 0.6)":3===e?"rgba(255, 255, 0, 0.6)":4===e?"rgba(255, 165, 0, 0.7)":e>=5?"rgba(220, 20, 60, 0.7)":"transparent"}
+        function calculateAndApplyTimelineHighlights(){const e=document.getElementById("heatmap-content");if(!e)return;e.innerHTML="";const t=new Map;projects.forEach(e=>{let a=parseDate(e.estimateStart);const n=parseDate(e.estimateEnd);if(a&&n){a=new Date(a.getTime());for(;a<=n;)isWeekday(a)&&t.set(formatDate(a),(t.get(formatDate(a))||0)+1),a.setUTCDate(a.getUTCDate()+1)}});let a=[];if(t.size>0){const e=Array.from(t.keys()).sort();let n={start:parseDate(e[0]),count:t.get(e[0])};for(let o=1;o<e.length;o++){const d=parseDate(e[o]),l=parseDate(e[o-1]);let i=!1;let s=new Date(l.getTime());for(s.setUTCDate(s.getUTCDate()+1);s<d;)isWeekday(s)?(i=!0,s=d):s.setUTCDate(s.getUTCDate()+1);t.get(e[o])===n.count&&!i||(n.end=l,a.push(n),n={start:d,count:t.get(e[o])})}n.end=parseDate(e[e.length-1]),a.push(n)}a.forEach(t=>{const a=getPositionAndWidth(t.start,new Date(t.end.getTime()+M_DAY));if(a.width>0){const n=document.createElement("div");n.className="highlight-segment",n.style.left=`${a.left}%`,n.style.width=`${a.width}%`,n.style.backgroundColor=getHeatmapColor(t.count),e.appendChild(n)}});const n=e=>e.toLocaleDateString("en-US",{timeZone:"UTC"});document.getElementById("busy-periods-list").innerHTML=a.filter(e=>e.count>=3).map(e=>`<div><strong>${n(e.start)} - ${n(e.end)}:</strong> ${e.count} projects</div>`).join("")||"No busy periods.",document.getElementById("low-workload-list").innerHTML=a.filter(e=>1===e.count).map(e=>`<div><strong>${n(e.start)} - ${n(e.end)}</strong></div>`).join("")||"No low workload periods."}
+        function sortProjects(){let e=[...projects];return e.sort((e,t)=>{const a=e.estimateStart==="TBD",n=t.estimateStart==="TBD";if(a!==n)return a?1:-1;const o=parseDate(e.estimateStart),d=parseDate(t.estimateStart);if(!o||!d)return 0;switch(uiState.sort){case"startdate":return o-d;case"projectid":return e.id.localeCompare(t.id);default:return e.lead.localeCompare(t.lead)||o-d}}),e}
+        function changeTimescale(e,t){saveState(),uiState.timescale=t,document.querySelectorAll(".timescale-btn").forEach(e=>e.classList.remove("active")),e.target.closest("button").classList.add("active"),renderGanttChart()}function filterProjects(e,t){document.querySelectorAll(".filter-btn").forEach(e=>e.classList.remove("active")),e.target.closest("button").classList.add("active"),document.querySelectorAll(".gantt-row").forEach(e=>{e.classList.toggle("filtered-out","all"!==t&&e.dataset.lead!==t)})}function sortProjectsUI(e,t){saveState(),uiState.sort=t,document.querySelectorAll(".sort-btn").forEach(e=>e.classList.remove("active")),e.target.closest("button").classList.add("active"),renderGanttChart()}
+        function setupDragAndDrop(e,t){let a,n,o=!1;function d(d){if(o){if(!n) e.classList.add("dragging");n=!0;const l=e.parentElement.getBoundingClientRect(),i=d.clientX-l.left-a;e.style.left=Math.max(0,Math.min(100-parseFloat(e.style.width),(i/l.width)*100))+"%"}}function l(){if(!o)return;document.removeEventListener("mousemove",d),document.removeEventListener("mouseup",l),e.classList.remove("dragging"),n&&(saveState(),(()=>{const a=timelineEnd.getTime()-timelineStart.getTime(),n=(parseFloat(e.style.left)/100)*a,o=new Date(timelineStart.getTime()+n),d=parseDate(t.estimateStart),l=parseDate(t.estimateEnd),i=l?l.getTime()-d.getTime():0,s=new Date(o.getTime()+i);t.estimateStart=formatDate(o),t.estimateEnd=formatDate(s),renderGanttChart()})()),o=!1,n=!1}e.addEventListener("mousedown",function(e){e.target.classList.contains("resize-handle")?startResize(e,this,t):(o=!0,n=!1,a=e.clientX-this.getBoundingClientRect().left,document.addEventListener("mousemove",d),document.addEventListener("mouseup",l))})}
+        function startResize(e,t,a){isResizing=!0,e.preventDefault();const n=e.target.classList.contains("left")?"left":"right",o=t.parentElement.getBoundingClientRect();function d(e){const d=Math.max(0,Math.min(100,(e.clientX-o.left)/o.width*100)),l=parseFloat(t.style.left),i=parseFloat(t.style.width),s=l+i;"right"===n?t.style.width=Math.max(.5,d-l)+"%":(t.style.left=d+"%",t.style.width=Math.max(.5,s-d)+"%")}function l(){document.removeEventListener("mousemove",d),document.removeEventListener("mouseup",l),saveState();const e=(parseFloat(t.style.left)/100)*(timelineEnd.getTime()-timelineStart.getTime()),n=new Date(timelineStart.getTime()+e),o=((parseFloat(t.style.left)+parseFloat(t.style.width))/100)*(timelineEnd.getTime()-timelineStart.getTime()),i=new Date(timelineStart.getTime()+o-M_DAY);a.estimateStart=formatDate(n),a.estimateEnd=formatDate(i),renderGanttChart(),setTimeout(()=>isResizing=!1,100)}document.addEventListener("mousemove",d),document.addEventListener("mouseup",l)}
+        function getLeadKeyFromName(e){const t=(e||"").toLowerCase();return t.includes("steven")?"steven":t.includes("jacob")?"jacob":t.includes("chris")?"chris":t.includes("lauren")?"lauren":t.includes("james")?"james":"tbd"}function showProjectDetails(e){const t=projects.find(t=>t.id===e);if(!t)return;const a=document.getElementById("projectModal");document.getElementById("modalProjectName").textContent=`Edit Details: ${t.name}`;const n=document.getElementById("modalHeader");n.className=`modal-header lead-${t.leadKey}`;const o=t.meetingNotes&&t.meetingNotes.length>0?`<div class="notes-section"><h4>Meeting Notes</h4><ul>${t.meetingNotes.map(e=>`<li>${e}</li>`).join("")}</ul></div>`:"";document.getElementById("modalBody").innerHTML=`<div class="detail-section"><h3>Project Information</h3><div class="detail-row"><span class="detail-label">Project Name:</span><input id="modal-name" class="detail-value-input" value="${t.name}"></div><div class="detail-row"><span class="detail-label">Project ID:</span><input id="modal-id" class="detail-value-input" value="${t.id}"></div><div class="detail-row"><span class="detail-label">Development Lead:</span><input id="modal-lead" class="detail-value-input" value="${t.lead}"></div><div class="detail-row"><span class="detail-label">Estimate Stage:</span><input id="modal-stage" class="detail-value-input" value="${t.stage||""}"></div><div class="detail-row"><span class="detail-label">Status:</span><input id="modal-status" class="detail-value-input" value="${t.estimateStatus||""}"></div></div><div class="detail-section"><h3>Timeline</h3><div class="detail-row"><span class="detail-label">Estimate Start:</span><input id="modal-start" type="date" class="detail-value-input" value="${"TBD"===t.estimateStart?"":t.estimateStart}"></div><div class="detail-row"><span class="detail-label">Estimate End:</span><input id="modal-end" type="date" class="detail-value-input" value="${"TBD"===t.estimateEnd?"":t.estimateEnd}"></div></div><div class="detail-section"><h3>Team</h3><div class="detail-row"><span class="detail-label">Execution Lead:</span><input id="modal-exec-lead" class="detail-value-input" value="${t.executionLead||"TBD"}"></div><div class="detail-row"><span class="detail-label">Project Engineer:</span><input id="modal-proj-eng" class="detail-value-input" value="${t.projectEngineer||"TBD"}"></div></div><div class="detail-section"><h3>Notes</h3><div class="detail-row"><textarea id="modal-notes" class="detail-value-textarea" rows="4" placeholder="Add general notes here...">${t.notes||""}</textarea></div>${o}</div>`,a.dataset.editingId=e,document.getElementById("delete-btn-modal").onclick=()=>deleteProjectInModal(e),a.classList.add("show")}function markAsTBD(){document.getElementById("modal-start").value="",document.getElementById("modal-end").value=""}function saveProjectDetails(){const e=projects.findIndex(e=>e.id===document.getElementById("projectModal").dataset.editingId);if(-1===e)return;const t=document.getElementById("modal-start").value,a=document.getElementById("modal-end").value;if(t&&!a||!t&&a||t&&a&&parseDate(a)<parseDate(t))return void alert("Invalid date range.");saveState();const n=projects[e];n.id=document.getElementById("modal-id").value,n.name=document.getElementById("modal-name").value,n.lead=document.getElementById("modal-lead").value,n.leadKey=getLeadKeyFromName(n.lead),n.stage=document.getElementById("modal-stage").value,n.estimateStatus=document.getElementById("modal-status").value,n.estimateStart=t||"TBD",n.estimateEnd=a||"TBD",n.executionLead=document.getElementById("modal-exec-lead").value,n.projectEngineer=document.getElementById("modal-proj-eng").value,n.notes=document.getElementById("modal-notes").value,updateDynamicTimeline(),renderGanttChart();const o=document.getElementById("save-btn");o.textContent="Saved!",setTimeout(()=>{o.textContent="Save Changes",closeModal()},1e3)}function closeModal(){document.getElementById("projectModal").classList.remove("show")}
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            document.getElementById('today-date-picker').addEventListener('change', e => { saveState(); uiState.workloadDate = e.target.value; updateDashboard(); });
+            document.getElementById('timeline-start-date-picker').addEventListener('change', e => { saveState(); uiState.timelineStartDate = e.target.value; updateDynamicTimeline(); renderGanttChart(); });
+            document.getElementById('upcoming-days-selector').addEventListener('click', e => { if(e.target.tagName === 'BUTTON') { saveState(); uiState.upcomingDays = parseInt(e.target.dataset.days); document.querySelectorAll('#upcoming-days-selector button').forEach(b => b.classList.remove('active')); e.target.classList.add('active'); updateDashboard(); }});
+            document.getElementById('today-date-picker').value = uiState.workloadDate;
+            document.getElementById('timeline-start-date-picker').value = uiState.timelineStartDate;
+            saveState();
+            renderGanttChart();
+            window.onclick = e => { if (e.target.id === 'projectModal') closeModal(); };
+            window.onkeydown = e => { if (e.key === "Escape") closeModal(); if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); } if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }};
+        });
+    </script>
+</body>
+</html>
